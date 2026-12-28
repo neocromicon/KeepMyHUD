@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Add an optional section for Native Settings, so the KeepMyHUD options can appear in the game's own settings menu.
+- Accept None for MenuKey and ToggleKey. MenuKey=None turns off the KeepMyHUD menu only.
+- Add the optional ConfigFolder setting, to use the KeepMyHUD.ini of another folder.
+- Keep external INI changes when another setting is saved from the KeepMyHUD menu.
+- Read an INI that was locked at startup as soon as it is available, and never replace it with default settings.
+- Existing INI files and default shortcuts are unchanged.
+
 ## 1.1.0
 
 ### Settings and input
