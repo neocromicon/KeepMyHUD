@@ -1,4 +1,4 @@
-# KeepMyHUD 1.1.0
+# KeepMyHUD 1.2.0
 
 Keep GTA VI's original health, stamina, focus, bank balance and cash indicators visible. Configure each separately. Original values, animations and higher-priority HUD suppression remain in control. No replacement HUD or input simulation.
 
@@ -50,7 +50,7 @@ Ready notifications use showNotification after the game window has held focus fo
 
 ## Updating
 
-Exit the game, replace KeepMyHUD.dll and **keep your personal KeepMyHUD.ini**. Its format is unchanged. The included sample is for new installations. Restart the game.
+Exit the game, replace KeepMyHUD.dll and **keep your personal KeepMyHUD.ini**. Existing settings work without conversion. The included sample is for new installations. Restart the game.
 
 ## Controls and settings
 
@@ -70,9 +70,9 @@ Held navigation keys/buttons remain suppressed until release; focus/context loss
 
 ## INI configuration
 
-KeepMyHUD.ini sits beside the DLL, unless ConfigFolder names another folder. External edits reload approximately once per second. Saving from the KeepMyHUD menu writes only the settings changed there and keeps newer external edits. Reset defaults replaces every setting.
+KeepMyHUD.ini sits beside the DLL, unless ConfigFolder names another folder. External edits reload approximately once per second. Before saving, KeepMyHUD reads the file again and merges changes per setting. If the combined shortcuts would conflict, the valid pair on disk wins. Reset defaults deliberately replaces all settings. Saving rewrites the INI, so custom comments may be lost.
 
-If another program locks the INI, KeepMyHUD keeps the file as it is and tries again every second. When this happens at startup, the default settings apply until the file can be read.
+If another program prevents reading or replacing the INI, KeepMyHUD retries once per second. Keep the game open until pending changes are saved. When this happens at startup, the default settings apply until the file can be read.
 
 ```ini
 [General]
@@ -93,6 +93,8 @@ Debug=false
 
 Hotkeys accept Ctrl/Shift/Alt plus one letter, digit, F1-F24, Space, Home, End, PageUp, PageDown or Delete, subject to reserved-key checks. Bindings must differ. None turns a shortcut off: MenuKey=None disables the KeepMyHUD menu and leaves the toggle shortcut working. Escape, Insert, Windows shortcuts and conflicting BetterMoneyTransfer ATM editing combinations are rejected. Invalid booleans are disabled; invalid bindings retain valid defaults, with a log warning.
 
+To bind punctuation or a layout-specific key, select a shortcut in the KeepMyHUD menu and press the key. Period, comma, minus and plus are stored as `Period`, `Comma`, `Minus` and `Plus`. Other supported keys use Windows names such as `OEM7` (the A-umlaut key on a German keyboard). The displayed character follows the keyboard layout. Rebind after switching layouts if necessary.
+
 ConfigFolder is optional and read at startup. Add it under `[General]` in the INI beside the DLL, with the game closed. A relative folder starts from the DLL folder. KeepMyHUD then reads and saves only the KeepMyHUD.ini of that folder, and creates it from your current settings if it is missing. The folder itself must exist. In the INI beside the DLL, only ConfigFolder still counts.
 
 ## Native Settings (optional)
@@ -100,7 +102,7 @@ ConfigFolder is optional and read at startup. Add it under `[General]` in the IN
 [Native Settings](https://gitlab.com/rdtg/native-settings) 0.2.2 or later can show the KeepMyHUD options in the game's own settings menu. KeepMyHUD does not need it. Both menus can be used, because they change the same INI.
 
 1. Exit the game.
-2. Copy the section from [NativeSettings-KeepMyHUD.xml](NativeSettings-KeepMyHUD.xml) inside a tab of your NativeSettings.xml.
+2. Install Native Settings separately. With VISE, place the VISE edition of `NativeSettings.asi` and its XML in the configured plugins folder. Back up any existing XML. Copy the section from [NativeSettings-KeepMyHUD.xml](NativeSettings-KeepMyHUD.xml) inside an existing tab of your NativeSettings.xml, for example just before the closing `</tab>` of the UI tab. Keep the surrounding XML intact.
 3. Native Settings uses the KeepMyHUD.ini beside NativeSettings.xml. If KeepMyHUD.dll is in another folder, name that folder in the INI beside the DLL. For example, with the DLL in `mods` and Native Settings in `plugins`:
 
    ```ini
@@ -108,13 +110,14 @@ ConfigFolder is optional and read at startup. Add it under `[General]` in the IN
    ConfigFolder=..\plugins
    ```
 
-4. Start the game. To keep only the Native Settings rows, set the KeepMyHUD menu shortcut to None.
+4. Start the game and open the chosen tab. The eight rows control startup, five HUD elements and two shortcuts. Native Settings offers preset shortcuts and `None`. Use the KeepMyHUD menu for custom bindings.
+5. To use only Native Settings, set the menu shortcut to `None`. To restore it, select Ctrl+F7 in Native Settings or set `MenuKey=Ctrl+F7` in the active INI.
 
 Changes apply within a second, except Enable at startup, which applies at the next launch.
 
 ## Uninstallation
 
-Exit the game, remove KeepMyHUD.dll and optionally its INI/log. Keep ViceHook and BetterMoneyTransfer files.
+If you added the optional XML section, remove that section from NativeSettings.xml with the game closed. Remove KeepMyHUD.dll and optionally its INI/log. Keep ViceHook and BetterMoneyTransfer files.
 
 ## Troubleshooting and known limitations
 
@@ -130,13 +133,15 @@ Exit the game, remove KeepMyHUD.dll and optionally its INI/log. Keep ViceHook an
 
 ## Validation
 
-The development build used for 1.1.0 passed 30 in-game checks on Windows x64 with VODKA Continued 1.1.1, VISE 1.0.1 and its ViceHook 0.34.0 bridge. The checks covered startup, HUD options, keyboard and controller navigation, menu priority, focus loss and saving.
+The 1.2.0 development builds passed 45 in-game checks on Windows x64 with VODKA Continued, VISE 1.0.1 and the ViceHook 0.34.0 bridge. These included 21 baseline checks without Native Settings, 17 integration checks with Native Settings 0.2.2 and seven keyboard checks covering punctuation, German umlauts, shortcut persistence and restoring defaults.
 
-The final 1.1.0 DLL passed all seven in-game smoke checks in the same environment. The game started successfully, both startup messages appeared, the HUD stayed visible, Ctrl+F7 and Ctrl+F8 worked, and keyboard and controller navigation worked. F4 opened ViceMenu and F5 opened VISE Mod Menu with the tested key assignments. The log confirmed managed input ownership and ViceHook feature checks without an SDK version warning.
+The final 1.2.0 DLL passed all eight smoke checks covering launch, startup notifications, HUD visibility, the session toggle, keyboard and controller navigation, Native Settings synchronization, special key binding and shutdown.
 
-All 42 automated tests passed. Other SDK and runner combinations may behave differently.
+All 50 automated tests passed, including INI lock recovery, concurrent edits and shortcut serialization. Other providers and keyboard layouts may behave differently.
 
 ## License and credits
+
+Thanks to [JGtm](https://github.com/JGtm) for the optional Native Settings integration in [PR #4](https://github.com/neocromicon/KeepMyHUD/pull/4).
 
 MIT, copyright 2026 neocromicon; see LICENSE. MinHook v1.3.3 is statically linked. ViceHook supplies plugin/drawing/input APIs; VODKA supplies the runner. BetterMoneyTransfer was a technical compatibility reference. Neither runtime nor other mods are bundled. Full notices are in THIRD-PARTY-NOTICES.md.
 

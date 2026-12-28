@@ -1,13 +1,19 @@
 # Changelog
 
-## Unreleased
+## 1.2.0
 
-- Add an optional section for Native Settings, so the KeepMyHUD options can appear in the game's own settings menu.
-- Accept None for MenuKey and ToggleKey. MenuKey=None turns off the KeepMyHUD menu only.
-- Add the optional ConfigFolder setting, to use the KeepMyHUD.ini of another folder.
-- Keep external INI changes when another setting is saved from the KeepMyHUD menu.
-- Read an INI that was locked at startup as soon as it is available, and never replace it with default settings.
-- Existing INI files and default shortcuts are unchanged.
+### Settings and shortcuts
+
+- Add eight optional controls to the game settings through Native Settings 0.2.2 or later. The ZIP includes an XML section. Thanks to [JGtm](https://github.com/JGtm) for [PR #4](https://github.com/neocromicon/KeepMyHUD/pull/4).
+- Set `MenuKey` or `ToggleKey` to `None` independently. Startup notifications omit disabled shortcuts.
+- Bind punctuation and layout-specific keys in the KeepMyHUD menu, including German umlauts and Eszett. Bindings use stable Windows key names in the INI.
+- Keep existing INI files and default shortcuts. Native Settings remains optional.
+
+### INI sharing and recovery
+
+- Use `ConfigFolder` to share a single INI with Native Settings.
+- Preserve external edits when saving another setting. If merged shortcuts collide, keep the valid pair from disk. Reset defaults still resets all settings.
+- Retry reads when an INI is locked at startup. Keep pending changes and retry when Windows allows reading but temporarily blocks file replacement.
 
 ## 1.1.0
 

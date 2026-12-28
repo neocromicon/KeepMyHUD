@@ -7,6 +7,27 @@ pub struct Chord {
 pub const CTRL: u8 = 1;
 pub const SHIFT: u8 = 2;
 pub const ALT: u8 = 4;
+// Persist Windows key names independently of the active keyboard layout.
+const OEM_KEYS: &[(u32, &str)] = &[
+    (0xba, "OEM1"),
+    (0xbb, "Plus"),
+    (0xbc, "Comma"),
+    (0xbd, "Minus"),
+    (0xbe, "Period"),
+    (0xbf, "OEM2"),
+    (0xc0, "OEM3"),
+    (0xdb, "OEM4"),
+    (0xdc, "OEM5"),
+    (0xdd, "OEM6"),
+    (0xde, "OEM7"),
+    (0xe2, "OEM102"),
+];
+
+#[link(name = "user32")]
+unsafe extern "system" {
+    fn MapVirtualKeyW(code: u32, mode: u32) -> u32;
+}
+
 impl Chord {
     /// No shortcut. No key press produces this chord.
     pub const NONE: Self = Self { mods: 0, key: 0 };
@@ -48,7 +69,14 @@ impl Chord {
                     "END" => 0x23,
                     "PAGEUP" => 0x21,
                     "PAGEDOWN" => 0x22,
-                    _ => return Err("Unsupported key".into()),
+                    "," => 0xbc,
+                    "." => 0xbe,
+                    "-" => 0xbd,
+                    _ => OEM_KEYS
+                        .iter()
+                        .find(|(_, name)| name.eq_ignore_ascii_case(part))
+                        .map(|&(vk, _)| vk)
+                        .ok_or("Unsupported key")?,
                 }
             };
             if key.replace(k).is_some() {
@@ -66,6 +94,7 @@ impl Chord {
         if self.mods & !7 != 0
             || !((0x30..=0x5a).contains(&self.key) && (self.key <= 0x39 || self.key >= 0x41)
                 || (0x70..=0x87).contains(&self.key)
+                || OEM_KEYS.iter().any(|&(vk, _)| vk == self.key)
                 || matches!(self.key, 0x20..=0x24 | 0x2d | 0x2e))
         {
             return Err("Unsupported or reserved key".into());
@@ -88,6 +117,12 @@ impl Chord {
         Ok(())
     }
     pub fn label(self) -> String {
+        self.format_key(true)
+    }
+    pub fn ini_name(self) -> String {
+        self.format_key(false)
+    }
+    fn format_key(self, display: bool) -> String {
         if self == Self::NONE {
             return "None".into();
         }
@@ -107,7 +142,22 @@ impl Chord {
             0x24 => "Home".into(),
             0x2d => "Insert".into(),
             0x2e => "Delete".into(),
-            _ => "?".into(),
+            vk => {
+                let name = OEM_KEYS
+                    .iter()
+                    .find(|&&(key, _)| key == vk)
+                    .map_or("?", |&(_, name)| name);
+                // MAPVK_VK_TO_CHAR. Fall back to the stable name for dead keys and separators.
+                if display && name != "?" {
+                    let mapped = unsafe { MapVirtualKeyW(vk, 2) };
+                    if let Some(ch) =
+                        char::from_u32(mapped).filter(|c| !c.is_control() && *c != '+')
+                    {
+                        return format!("{s}{ch}");
+                    }
+                }
+                name.into()
+            }
         });
         s
     }
@@ -147,6 +197,21 @@ impl Keys {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn oem_capture_and_ini_roundtrip() {
+        for &(vk, _) in OEM_KEYS {
+            let mut keys = Keys::default();
+            keys.event(0x11, false, false);
+            let chord = keys.event(vk, false, false).unwrap();
+            assert_eq!(chord.mods, CTRL);
+            assert_eq!(Chord::parse(&chord.ini_name()), Ok(chord));
+            assert_ne!(chord.label(), "Ctrl+?");
+            assert_eq!(keys.event(vk, true, false), None);
+        }
+        assert_eq!(Chord::parse(".").unwrap().key, 0xbe);
+        assert_eq!(Chord::parse(",").unwrap().key, 0xbc);
+        assert!(Chord::parse("OEM99").is_err());
+    }
     #[test]
     fn chords_edges_and_modifier_equality() {
         let c = Chord::parse("Ctrl+Shift+F7").unwrap();

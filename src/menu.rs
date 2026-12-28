@@ -318,7 +318,11 @@ fn persist(s: &mut State) {
     };
     let result = config::save(&s.path, &new, seen);
     if let Err(e) = &result
-        && e.kind() == config::CHANGED
+        // Windows may allow reads but deny replacement while a handle is open.
+        && (e.kind() == config::CHANGED
+            || e.kind() == std::io::ErrorKind::PermissionDenied
+            || matches!(e.raw_os_error(), Some(32 | 33)))
+    // sharing or lock violation
     {
         return retry_save(s, &e.to_string());
     }
@@ -1664,6 +1668,47 @@ mod universal_tests {
     }
     fn on_disk(path: &Path) -> Config {
         Config::parse(&std::fs::read_to_string(path).unwrap()).0
+    }
+    #[test]
+    fn retries_readable_ini_after_replace_lock() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let _serial = crate::TEST_STATE.lock().unwrap();
+        let dir = std::env::temp_dir().join(format!("KeepMyHUD-replace-{}", std::process::id()));
+        std::fs::create_dir(&dir).unwrap();
+        let mut s = initial_state(&dir);
+        let before = on_disk(&s.path);
+        let lock = std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(1) // FILE_SHARE_READ only
+            .open(&s.path)
+            .unwrap();
+        activate(&mut s, 4, false); // Health
+        persist(&mut s);
+        assert_eq!(on_disk(&s.path), before);
+        drop(lock);
+        let pending = s.dirty && s.sync.retry_at != 0;
+        let expected = Config {
+            startup: !before.startup,
+            mask: s.config.mask,
+            ..before.clone()
+        };
+        assert_ne!(expected.mask, before.mask);
+        std::fs::write(
+            &s.path,
+            Config {
+                startup: expected.startup,
+                ..before
+            }
+            .ini(),
+        )
+        .unwrap();
+        s.sync.retry_at = 0;
+        persist(&mut s);
+        let saved = on_disk(&s.path);
+        std::fs::remove_dir_all(dir).unwrap();
+        assert!(pending && !s.dirty);
+        assert_eq!(saved, expected);
+        assert_eq!(s.config, expected);
     }
     #[test]
     fn saving_one_setting_keeps_external_changes() {
