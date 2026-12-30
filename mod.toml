@@ -1,0 +1,7 @@
+name = "KeepMyHUD"
+version = "1.2.0-pengvin.4"
+author = "neocromicon"
+description = "Keeps selected HUD elements visible while respecting the title's parent and hard-hide rules. Shift+Comma opens settings; Shift+Period toggles persistence."
+library = "libkeepmyhud.so"
+abi = "1.6"
+enabled = false
